@@ -134,6 +134,10 @@ def conforming_repo(tmp_path: Path) -> Path:
     subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
     subprocess.run([*git, "add", "-A"], check=True)
     subprocess.run([*git, "commit", "-q", "-m", "copy"], check=True)
+    # The intent lives in git config, which an archive does not carry. A
+    # conforming repo has had its owner say what the license should allow.
+    subprocess.run([*git, "config", "--local", "repo-release.license-intent", "adopt"],
+                   check=True)
     return repo
 
 

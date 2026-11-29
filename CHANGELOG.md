@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **License intent gate.** `scripts/licensing.py` reads the LICENSE, names its
+  family, and compares it to the owner's declared intent: `adopt`,
+  `adopt-patents`, `copyleft`, `noncommercial`, `source-available` or
+  `proprietary`. A mismatch blocks and names the license that fits. Record the
+  intent with `licensing.py intent . <intent>`.
+- `check_license_fit` also blocks a manifest `license` field that disagrees
+  with the file, an unfilled `<YEAR>` or `<NAME>`, a hand-written
+  non-commercial text, and a bare all-rights-reserved notice without the
+  `proprietary` intent.
+- `scaffold.py --intent` picks the license text from the intent. Templates for
+  PolyForm-Noncommercial-1.0.0, FSL-1.1-MIT and FSL-1.1-ALv2 join MIT and
+  Apache-2.0.
+- Two checklist items, `license-intent` and `license-fit`.
+
+### Changed
+
+- **Breaking:** every publish and every repo creation now needs a recorded
+  license intent. To upgrade, ask the owner which intent they want, then run
+  `scripts/licensing.py intent . <intent>` in each repo.
+- `scaffold.py --license` no longer defaults to MIT when `--intent` is given.
+
 ## [0.7.0] - 2026-11-03
 
 ### Added

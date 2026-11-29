@@ -18,11 +18,12 @@ command until both pass.
 | `skills/` | Five skills: publish, hygiene, versioning, agent-native, domain-gates |
 | `scripts/validate.py` | The checker. Two profiles, exit 1 on a blocking finding |
 | `scripts/domains.py` | Classifies a repo by domain, then gates on that domain's needs |
+| `scripts/licensing.py` | Classifies the LICENSE, holds the owner's intent, picks a license, gates the fit |
 | `scripts/checklist.py` | Every skill checklist line as a gate item: auto, remote or attest |
 | `scripts/scaffold.py` | Copies the template set into a repo, never overwriting |
 | `hooks/guard_publish.py` | Runs the validator on publish and release commands |
 | `templates/repo/` | Every file a published repo needs, with a comment on why |
-| `templates/license/` | MIT and Apache-2.0 texts |
+| `templates/license/` | MIT, Apache-2.0, PolyForm-Noncommercial-1.0.0 and FSL-1.1 texts, from SPDX |
 | `tests/` | Fixture-repo tests for the validator and the scaffolder |
 
 ## Stack

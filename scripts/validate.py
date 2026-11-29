@@ -772,16 +772,26 @@ def check_changelog_structure(repo: Path) -> list[Finding]:
     return out
 
 
+def check_license_fit(repo: Path) -> list[Finding]:
+    """The LICENSE against the manifest and the owner's declared intent.
+
+    The logic lives in licensing.py, which imports this module, so it loads
+    here on first use.
+    """
+    import licensing
+    return licensing.check_license_fit(repo)
+
+
 PROFILES = {
     "public": (
-        check_surface, check_ignored_tracked, check_absolute_paths,
+        check_surface, check_license_fit, check_ignored_tracked, check_absolute_paths,
         check_secrets, check_cited_paths, check_env_example,
         check_agents_md, check_hygiene, check_readme_images, check_conformance,
         check_claimed_counts, check_readme_voice, check_readme_structure,
         check_changelog_structure,
     ),
     "release": (
-        check_surface, check_ignored_tracked, check_absolute_paths,
+        check_surface, check_license_fit, check_ignored_tracked, check_absolute_paths,
         check_secrets, check_cited_paths, check_env_example,
         check_agents_md, check_hygiene, check_readme_images, check_conformance,
         check_claimed_counts, check_readme_voice, check_readme_structure,
@@ -799,6 +809,8 @@ KEEP_WARN = {
     "npm-no-exports": "right for a library, wrong for a CLI package",
     "mcp-registry-missing": "registry listing is optional, and wrong when private",
     "mcp-server-json-field": "registry listing is optional, and wrong when private",
+    "license-unrecognized": "a standard license outside the fingerprint list is correct, "
+                            "and the tool cannot tell it from a made-up one",
     "readme-diagram-missing": "emitted as a warning only for a single-folder repo",
     "readme-tree-missing": "emitted as a warning only for a single-folder repo",
 }
