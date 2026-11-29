@@ -61,7 +61,7 @@ profiles:
 
 | Profile | Checks |
 |---|---|
-| `public` | README, LICENSE, ignored-but-tracked files, machine-local paths, credential shapes, cited paths, `.env.example`, bridges, ignore rules, README images, conformance, README voice and structure. Runs on every `gh repo create`, private included |
+| `public` | README, LICENSE and its fit to the declared intent, ignored-but-tracked files, machine-local paths, credential shapes, cited paths, `.env.example`, bridges, ignore rules, README images, conformance, README voice and structure. Runs on every `gh repo create`, private included |
 | `release` | all of `public`, plus manifest version, changelog entry and tag agreeing |
 
 ### Required conventions
@@ -203,6 +203,33 @@ Each of these has shipped in a real repo before the check existed.
 - **A version with no changelog.** A tag nobody can read is a number, not a
   release.
 
+## Licenses
+
+A license says who may use the code, and only the owner knows. The gate asks
+for that intent, records it in the repo's git config, and blocks a LICENSE that
+does not fit it.
+
+| Intent | Pick |
+|---|---|
+| `adopt` | MIT, or CC-BY-4.0 for a docs repo |
+| `adopt-patents` | Apache-2.0 |
+| `copyleft` | GPL-3.0-only, or AGPL-3.0-only for a repo that runs as a service |
+| `noncommercial` | PolyForm-Noncommercial-1.0.0 |
+| `source-available` | FSL-1.1-MIT |
+| `proprietary` | an all-rights-reserved notice you write |
+
+```bash
+python3 scripts/licensing.py classify .          # what the repo has, and the pick
+python3 scripts/licensing.py intent . noncommercial
+python3 scripts/scaffold.py . --intent noncommercial
+```
+
+The gate also blocks a manifest `license` field that disagrees with the file,
+an unfilled `<YEAR>` placeholder, and a hand-written license. GitHub reports a
+hand-written text as `NOASSERTION`, so no reader can tell what it grants.
+Copyleft and proprietary intents have no bundled text, and `scaffold.py` says
+where to get the canonical one.
+
 ## Templates
 
 `scripts/scaffold.py` copies the full set into a repo and never overwrites an
@@ -212,6 +239,9 @@ with a README worth keeping.
 ```bash
 python3 scripts/scaffold.py . --name mytool --owner Synx-x --license MIT
 ```
+
+Pass `--intent` in place of `--license` to pick the text from what the owner
+wants. See Licenses above.
 
 It writes `README.md`, `AGENTS.md`, thin `CLAUDE.md` and `GEMINI.md` bridges,
 `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.env.example`,
@@ -296,6 +326,7 @@ repo-release/
 │   ├── validate.py     file checks, two profiles
 │   ├── checklist.py    every skill checklist line as a gate item
 │   ├── domains.py      repo-type detection and per-domain checks
+│   ├── licensing.py    license classification, intent, and the pick
 │   └── scaffold.py     copies the template set, never overwriting
 ├── skills/             five skills explaining why each check exists
 ├── templates/          repo files and license texts the scaffold writes

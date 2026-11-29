@@ -225,6 +225,24 @@ def license_ok(repo: Path) -> Result:
                    codes=("license-missing", "license-thin"))
 
 
+def license_intent(repo: Path) -> Result:
+    import licensing
+    if not validate.is_git(repo):
+        return "fail", "not a git repo, so no intent can be recorded"
+    intent = licensing.read_intent(repo)
+    if intent:
+        return "pass", f"intent {intent}"
+    return "fail", ("no license intent recorded: ask the owner which of "
+                    f"{', '.join(licensing.INTENTS)} they want, then run "
+                    "`licensing.py intent . <intent>`")
+
+
+def license_fit(repo: Path) -> Result:
+    return none_of(repo, validate.check_license_fit, codes=(
+        "license-handwritten", "license-all-rights-reserved", "license-intent-mismatch",
+        "license-manifest-mismatch", "license-placeholder"))
+
+
 def counts_ok(repo: Path) -> Result:
     return none_of(repo, validate.check_claimed_counts, codes=("claimed-count-stale",))
 
@@ -625,6 +643,12 @@ ITEMS: list[Item] = [
          "architecture diagram and a tree map",
          BOTH, "auto", readme_voice),
     Item("license", "publish-repo", "LICENSE present with real text", BOTH, "auto", license_ok),
+    Item("license-intent", "publish-repo",
+         "License picked from the owner's intent, then recorded",
+         BOTH, "auto", license_intent),
+    Item("license-fit", "publish-repo",
+         "LICENSE matches the intent and the manifest",
+         BOTH, "auto", license_fit),
     Item("description", "publish-repo",
          "Description is one line stating what it is, read back from the repo",
          BOTH, "remote", description_ok),

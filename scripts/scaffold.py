@@ -3,6 +3,7 @@
 
     python3 scaffold.py /path/to/repo
     python3 scaffold.py . --license Apache-2.0 --name mytool --owner Synx-x
+    python3 scaffold.py . --intent noncommercial --name mytool --owner Synx-x
 
 Copies `templates/repo/` as a tree, renames `gitignore` to `.gitignore`, and
 substitutes the placeholders it can. Files that already exist are skipped and
@@ -56,8 +57,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo-url", default="")
     parser.add_argument(
         "--license",
-        default="MIT",
-        help="MIT or Apache-2.0. Ignored when a LICENSE already exists.",
+        default="",
+        help="a name from templates/license, such as MIT or Apache-2.0. Beats --intent. "
+             "Ignored when a LICENSE already exists.",
+    )
+    parser.add_argument(
+        "--intent",
+        default="",
+        help="what the owner wants, from `licensing.py intents`. Picks the license and "
+             "records the intent in the repo's git config.",
     )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
@@ -85,12 +93,31 @@ def main(argv: list[str] | None = None) -> int:
         text = source.read_text(encoding="utf-8")
         dest.write_text(substitute(text, values), encoding="utf-8")
 
-    license_source = TEMPLATES / "license" / f"{args.license}.txt"
+    chosen = args.license
+    if not chosen and args.intent:
+        import domains
+        import licensing
+        pick = licensing.recommend(args.intent, domains.detect(target),
+                                   licensing.is_service(target))
+        if not pick.template:
+            print(f"intent {args.intent} picks {pick.spdx}, which has no template here. "
+                  f"{pick.reason}. Get the canonical text from {pick.source or 'your counsel'}.",
+                  file=sys.stderr)
+            return 2
+        chosen = pick.spdx
+        if not args.dry_run:
+            try:
+                licensing.write_intent(target, args.intent)
+            except RuntimeError:
+                print("not a git repo, so the intent was not recorded", file=sys.stderr)
+    chosen = chosen or "MIT"
+
+    license_source = TEMPLATES / "license" / f"{chosen}.txt"
     license_dest = target / "LICENSE"
     if license_dest.exists():
         skipped.append("LICENSE")
     elif not license_source.exists():
-        print(f"no license template named {args.license}", file=sys.stderr)
+        print(f"no license template named {chosen}", file=sys.stderr)
         return 2
     else:
         written.append("LICENSE")

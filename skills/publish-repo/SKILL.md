@@ -87,13 +87,12 @@ T="${CLAUDE_PLUGIN_ROOT}/templates"
 cp "$T/repo/README.md" "$T/repo/CONTRIBUTING.md" "$T/repo/SECURITY.md" .
 cp "$T/repo/CHANGELOG.md" "$T/repo/.env.example" .
 cp "$T/repo/gitignore" .gitignore
-cp "$T/license/MIT.txt" LICENSE
 ```
 
 Mandatory, and the validator blocks without them:
 
 - `README.md` saying what it is, how to install, how to use
-- `LICENSE`
+- `LICENSE`, asked of the owner first ([how](references/license-intent.md))
 - a one-line repo description passed as `--description`
 
 Add when they apply:
@@ -151,9 +150,6 @@ Set the description from the README's first screen, not from memory. Then read
 it back and confirm it is non-empty, because `gh repo edit` reports success
 either way.
 
-The description is what a search result shows. The README is what a click
-shows. A repo with one and not the other is half published.
-
 ## 5. Verify the published result
 
 Done means the page renders, not that the push succeeded.
@@ -200,6 +196,8 @@ completeness.
 - [ ] README leads with one sentence and an image, install before options
 - [ ] README and About are neutral with no test environment, and the README has an architecture diagram and a tree map
 - [ ] LICENSE present with real text
+- [ ] License picked from the owner's intent, then recorded
+- [ ] LICENSE matches the intent and the manifest
 - [ ] Description is one line stating what it is, read back from the repo
 - [ ] Topics set, read back from the repo
 - [ ] Every count the README states matches the tree
