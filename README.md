@@ -269,6 +269,10 @@ Open gaps:
   reaches the voice scan only at the next release.
 - The changelog check confirms each version has a compare link, not that the
   link points at the right tags.
+- The license intent is a declaration. An agent can record a convenient one, so
+  the skill tells it to ask the owner, and no code can check that it did.
+- The license check does not compare dependency licenses with the pick. A GPL
+  dependency under an MIT repo passes.
 
 The check set survives a repo it was not written around. A fixture cannot prove
 that, and two defects here shipped for three releases because only this tree was
