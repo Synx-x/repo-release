@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-29
+
 ### Added
 
 - **License intent gate.** `scripts/licensing.py` reads the LICENSE, names its
@@ -276,7 +278,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   workflow, and an example rule and workflow.
 - MIT and Apache-2.0 license texts.
 
-[Unreleased]: https://github.com/Synx-x/repo-release/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Synx-x/repo-release/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Synx-x/repo-release/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Synx-x/repo-release/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Synx-x/repo-release/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Synx-x/repo-release/compare/v0.4.0...v0.5.0
