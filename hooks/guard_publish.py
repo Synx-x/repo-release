@@ -409,6 +409,14 @@ def on_bash(payload: dict) -> None:
     report(mode() == "strict", detail)
 
 
+def repo_root(path: Path, fallback: Path) -> Path:
+    """The nearest directory above `path` that holds `.git`, else `fallback`."""
+    for parent in path.parents:
+        if (parent / ".git").exists():
+            return parent
+    return fallback
+
+
 def on_write(payload: dict) -> None:
     tool_input = payload.get("tool_input") or {}
     path = str(tool_input.get("file_path") or "")
@@ -430,8 +438,9 @@ def on_write(payload: dict) -> None:
         sys.exit(0)
 
     # The bump comes before the tag and the CI run, so only the validator applies.
-    passed, detail = gate(Path(payload.get("cwd") or os.getcwd()), "release",
-                          expected=new_version.group(1), checklist=False)
+    # Validate the repo that owns the file. The working directory can be another repo.
+    repo = repo_root(Path(path), Path(payload.get("cwd") or os.getcwd()))
+    passed, detail = gate(repo, "release", expected=new_version.group(1), checklist=False)
     if passed:
         sys.exit(0)
     report(mode() == "strict", detail)

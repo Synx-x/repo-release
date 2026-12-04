@@ -429,3 +429,15 @@ def test_a_non_manifest_file_is_ignored(tmp_path: Path):
     repo = ready_repo(tmp_path)
     code = fire("Write", {"file_path": str(repo / "notes.md"), "content": "x"}, repo)
     assert code == 0
+
+
+def test_a_version_edit_validates_the_repo_that_owns_the_file(tmp_path: Path):
+    hook = load_hook()
+    owner = tmp_path / "owner"
+    (owner / ".git").mkdir(parents=True)
+    (owner / ".claude-plugin").mkdir()
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    manifest = owner / ".claude-plugin" / "plugin.json"
+    assert hook.repo_root(manifest, elsewhere) == owner
+    assert hook.repo_root(tmp_path / "loose" / "plugin.json", elsewhere) == elsewhere
