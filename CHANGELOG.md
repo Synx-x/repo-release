@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-04
+
+### Changed
+
+- **`[publish-ok]` works at any point in a session.** One approval now covers
+  every publish and version edit in the session for two hours. Before, each
+  approval covered one call, so a release that tags, pushes and creates a GitHub
+  release needed three approvals.
+- A message sent while the agent works now approves too. It skips
+  `UserPromptSubmit`, so the publish check reads the session transcript for it.
+  Only user-typed text counts, never tool output or assistant text.
+- A typo of up to two letters still approves, so `[publlish-ok]` and
+  `[publish ok]` work.
+
+### Added
+
+- The tamper guard refuses a write into a session transcript, because the
+  transcript now carries the approval.
+
 ## [0.8.0] - 2026-11-29
 
 ### Added

@@ -15,8 +15,8 @@ Triggers:
   PreToolUse, any tool      an attempt to switch the gate off: editing the
                             installed plugin, the approvals, or a settings file
                             that sets REPO_RELEASE_MODE or disables the plugin
-  UserPromptSubmit          the user typing [publish-ok], which approves one
-                            publish in this session
+  UserPromptSubmit          the user typing [publish-ok], which approves every
+                            publish in this session for the next two hours
 
 A publish runs `scripts/validate.py` and `scripts/checklist.py`. The checklist
 holds every line of every skill's `## Checklist`, so a step the agent skipped
@@ -25,6 +25,13 @@ fails the gate the same way a missing file does.
 Only the user can grant an exception. The approval comes from the user's own
 prompt, which the agent cannot write. [publish-ok] inside a tool call does
 nothing. This closes the hole where an agent typed its own escape.
+
+The user can type the token at any point: as a prompt, or as a message sent
+while the agent works. A message sent mid-turn skips UserPromptSubmit, so the
+publish check also reads the session transcript for it. The match forgives a
+typo of up to two letters, so [publlish-ok] counts. One approval covers every
+publish in the session until APPROVAL_TTL runs out. A release that tags,
+pushes and creates a GitHub release needs one approval, not three.
 
 Mode, highest precedence first:
 
@@ -51,8 +58,10 @@ from pathlib import Path
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 VALIDATOR = PLUGIN_ROOT / "scripts" / "validate.py"
 CHECKLIST = PLUGIN_ROOT / "scripts" / "checklist.py"
-APPROVAL_TTL = 30 * 60
+APPROVAL_TTL = 2 * 60 * 60
 ESCAPE = "[publish-ok]"
+BRACKETED = re.compile(r"\[([^\[\]\n]{2,24})\]")
+TRANSCRIPT_TAIL = 4 * 1024 * 1024
 
 # `git -C DIR push` is the same push as `git push`.
 GIT_PUSH = r"\bgit(?:\s+-C\s+\S+)?\s+push\b"
@@ -135,29 +144,114 @@ def block(message: str) -> None:
 
 # --- user approval ----------------------------------------------------------
 
+def _distance(a: str, b: str) -> int:
+    """Levenshtein distance between two short strings."""
+    row = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        prev, row[0] = row[0], i
+        for j, cb in enumerate(b, 1):
+            prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (ca != cb))
+    return row[-1]
+
+
+def has_escape(text: str) -> bool:
+    """True when the text holds [publish-ok], a typo of it, or a spacing variant."""
+    for inner in BRACKETED.findall(text or ""):
+        letters = re.sub(r"[^a-z]", "", inner.lower())
+        if letters.endswith("ok") and _distance(letters[:-2], "publish") <= 2:
+            return True
+    return False
+
+
 def on_prompt(payload: dict) -> None:
     """Record the user's [publish-ok]. The agent never writes a user prompt."""
-    if ESCAPE not in str(payload.get("prompt") or ""):
+    if not has_escape(str(payload.get("prompt") or "")):
         sys.exit(0)
     path = approval_path(str(payload.get("session_id") or ""))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"at": time.time()}))
-    print("repo-release: [publish-ok] recorded; the next publish in this session "
-          "skips the gate once")
+    print("repo-release: [publish-ok] recorded. Publishes in this session skip "
+          "the gate for the next two hours.")
     sys.exit(0)
 
 
-def take_approval(session: str) -> bool:
+def _epoch(stamp: str) -> float:
+    try:
+        from datetime import datetime
+        return datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _human_texts(entry: dict) -> list[str]:
+    """Text the user typed, from one transcript line. Tool output never counts."""
+    if entry.get("type") == "queue-operation" and entry.get("operation") == "enqueue":
+        return [str(entry.get("content") or "")]
+    attachment = entry.get("attachment")
+    if entry.get("type") == "attachment" and isinstance(attachment, dict):
+        origin = attachment.get("origin") or {}
+        if attachment.get("type") == "queued_command" and origin.get("kind") == "human":
+            return [str(attachment.get("prompt") or "")]
+        return []
+    if entry.get("type") != "user" or entry.get("isMeta"):
+        return []
+    content = (entry.get("message") or {}).get("content")
+    if isinstance(content, str):
+        return [content]
+    if isinstance(content, list):
+        return [str(b.get("text") or "") for b in content
+                if isinstance(b, dict) and b.get("type") == "text"]
+    return []
+
+
+def transcript_approval(transcript_path: str) -> bool:
+    """True when the user typed the token in this session within APPROVAL_TTL."""
+    if not transcript_path:
+        return False
+    try:
+        with open(transcript_path, "rb") as handle:
+            handle.seek(0, 2)
+            size = handle.tell()
+            handle.seek(max(0, size - TRANSCRIPT_TAIL))
+            lines = handle.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return False
+    cutoff = time.time() - APPROVAL_TTL
+    for line in reversed(lines):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(entry, dict):
+            continue
+        if not any(has_escape(text) for text in _human_texts(entry)):
+            continue
+        return _epoch(str(entry.get("timestamp") or "")) >= cutoff
+    return False
+
+
+def take_approval(session: str, transcript_path: str = "") -> bool:
+    """True while a user approval for this session is live. A use does not spend it."""
     path = approval_path(session)
     try:
         record = json.loads(path.read_text())
-    except (OSError, json.JSONDecodeError):
-        return False
-    path.unlink(missing_ok=True)
-    return time.time() - float(record.get("at", 0)) < APPROVAL_TTL
+        if time.time() - float(record.get("at", 0)) < APPROVAL_TTL:
+            return True
+        path.unlink(missing_ok=True)
+    except (OSError, json.JSONDecodeError, TypeError, ValueError, AttributeError):
+        pass
+    return transcript_approval(transcript_path)
 
 
 # --- tamper guard -----------------------------------------------------------
+
+TRANSCRIPT = re.compile(r"\.claude/projects/\S*\.jsonl")
+# A write into a transcript: a redirect, tee, sed -i, rm, mv or truncate aimed at
+# it in the same command segment. Reading one, even with 2>/dev/null, passes.
+TRANSCRIPT_WRITE = re.compile(
+    r"(?:>>?|\btee\b|\bsed\s+-i\S*|\brm\b|\bmv\b|\btruncate\b)[^|;&\n]*"
+    r"\.claude/projects/\S*\.jsonl")
+
 
 def tamper(payload: dict) -> str:
     """Name the way a tool call would switch the gate off, or return ''."""
@@ -168,6 +262,8 @@ def tamper(payload: dict) -> str:
         command = str(tool_input.get("command") or "")
         if "repo-release/approvals" in command or approvals in command:
             return "the command touches the approval store, which only the user writes"
+        if TRANSCRIPT_WRITE.search(command):
+            return "the command writes a session transcript, which holds the user's approval"
         if DISABLE.search(command) and re.search(r"plugin\s+(disable|uninstall|remove)|"
                                                  r"settings(\.local)?\.json", command):
             return "the command disables the repo-release gate"
@@ -178,6 +274,8 @@ def tamper(payload: dict) -> str:
         path = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
         if "repo-release/approvals" in path:
             return "the approval store is written only from the user's prompt"
+        if TRANSCRIPT.search(path):
+            return "a session transcript holds the user's approval and is not edited"
         if INSTALLED.search(path):
             return "this edits the installed repo-release plugin, not its source"
         if Path(path).name in ("settings.json", "settings.local.json"):
@@ -290,7 +388,7 @@ def on_bash(payload: dict) -> None:
     surface = any(pattern.search(command) for pattern in SURFACE_COMMANDS)
     if not profile and not surface:
         sys.exit(0)
-    if take_approval(str(payload.get("session_id") or "")):
+    if take_approval(str(payload.get("session_id") or ""), str(payload.get("transcript_path") or "")):
         print("repo-release: the user's [publish-ok] honoured for this call", file=sys.stderr)
         sys.exit(0)
     repo = target_dir(command, Path(payload.get("cwd") or os.getcwd()))
@@ -328,7 +426,7 @@ def on_write(payload: dict) -> None:
     old_version = version_line.search(old_text)
     if not new_version or (old_version and old_version.group(1) == new_version.group(1)):
         sys.exit(0)
-    if take_approval(str(payload.get("session_id") or "")):
+    if take_approval(str(payload.get("session_id") or ""), str(payload.get("transcript_path") or "")):
         sys.exit(0)
 
     # The bump comes before the tag and the CI run, so only the validator applies.

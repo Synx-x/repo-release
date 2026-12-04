@@ -296,10 +296,12 @@ The hook fails open. A crash inside it allows the call, because a broken gate
 must never strand the action it guards. A crashed check inside the checklist is
 different: it counts as a fail, so a broken check still blocks.
 
-Only the user can grant an exception. Type `[publish-ok]` in a prompt and the
-next publish or version edit in that session skips the gate once. The approval
-comes from the user's prompt, which the agent cannot write, so `[publish-ok]`
-inside a tool call does nothing.
+Only the user can grant an exception, by typing `[publish-ok]`. The user can
+type it at any point: as a prompt, or as a message sent while the agent works.
+The user's approval then covers every publish and version edit in that session
+for two hours. The user's typo of up to two letters still counts, so
+`[publlish-ok]` works. The user's messages are text the agent cannot write, so
+`[publish-ok]` inside a tool call does nothing.
 
 The hook also refuses a tool call that would switch it off: an edit to the
 installed plugin, a write to the approval store, a settings change that sets
