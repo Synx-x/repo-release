@@ -18,11 +18,16 @@
 because the validator exits 0 on a clean tree. A guard that only warns on a
 check that already discriminates is a guard nobody reads.
 
-**Give a one-shot escape, and give it only to the user.** The user types
+**Give a session escape, and give it only to the user.** The user types
 `[publish-ok]` in a prompt. The `UserPromptSubmit` handler records it in the
-approval store, and the next publish or version edit in that session consumes
-it. `[publish-ok]` inside a tool call does nothing, because the agent writes
-tool calls and would grant itself the exception.
+approval store. A message sent mid-turn skips that handler, so the publish check
+also reads the session transcript for user-typed text. One approval covers every
+publish and version edit in the session for two hours. A one-shot escape made
+the user approve each of a release's three calls in turn. The match forgives a
+typo of up to two letters. `[publish-ok]` inside a tool call does nothing,
+because the agent writes tool calls and would grant itself the exception. Tool
+results, assistant text and meta entries in the transcript never count. A write
+into a transcript is refused like a write into the approval store.
 
 **Refuse the calls that switch the gate off.** A write into the installed
 plugin, a write to the approval store, and a settings change that sets
